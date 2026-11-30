@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Models;
+namespace App\Legacy;
 
 /**
  * Базова абстракція для сутностей системи оплати комунальних послуг.

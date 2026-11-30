@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Core;
 
-use App\Models\AbstractEntity;
-use App\Models\Consumer;
-use App\Models\Invoice;
+use App\Legacy\AbstractEntity;
+use App\Legacy\Consumer;
+use App\Legacy\Invoice;
 use InvalidArgumentException;
 
 /**

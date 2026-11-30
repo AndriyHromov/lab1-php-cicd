@@ -4,24 +4,47 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
 /**
- * Споживач комунальних послуг — друга конкретна сутність ієрархії.
+ * Споживач комунальних послуг.
+ *
+ * Зв'язки:
+ *  - 1:1 — споживач пов'язаний з обліковим записом користувача (user);
+ *  - 1:M — споживач має багато особових рахунків (accounts).
  */
-class Consumer extends AbstractEntity
+class Consumer extends Model
 {
-    public function __construct(
-        string $id,
-        string $createdAt,
-        private string $name,
-        private string $accountNumber
-    ) {
-        parent::__construct($id, $createdAt);
+    use HasFactory;
+
+    protected $fillable = [
+        'user_id',
+        'phone',
+        'passport',
+        'address',
+        'balance',
+    ];
+
+    protected $casts = [
+        'balance' => 'float',
+    ];
+
+    /**
+     * Обліковий запис користувача (1:1).
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
-    public function getDetails(): string
+    /**
+     * Особові рахунки споживача (1:M).
+     */
+    public function accounts(): HasMany
     {
-        return parent::baseInfo()
-            ." | ПІБ: {$this->name}"
-            ." | особовий рахунок: {$this->accountNumber}";
+        return $this->hasMany(Account::class);
     }
 }
