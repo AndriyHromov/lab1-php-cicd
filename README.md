@@ -1,38 +1,48 @@
-# PHP CI/CD Lab — Calculator
+# Система оплати комунальних послуг — Laravel
 
-Мінімальний PHP-проєкт для лабораторної роботи №1 «Керування версіями та налаштування CI/CD пайплайну для PHP-проєкту».
+Навчальний проєкт з курсу «Веб-програмування (PHP)». Предметна галузь —
+система оплати комунальних послуг (варіант 15).
 
-[![PHP CI Application](https://github.com/AndriyHromov/lab1-php-cicd/actions/workflows/php-ci.yml/badge.svg)](https://github.com/AndriyHromov/lab1-php-cicd/actions/workflows/php-ci.yml)
+## Лабораторні роботи
 
-## Функціонал
+| ЛР | Тема | Реалізація |
+| --- | --- | --- |
+| 1 | CI/CD, Git, GitHub Actions | `.github/workflows/php-ci.yml` |
+| 2 | Проєктування: Use Cases, діаграма класів | `docs/` |
+| 3 | Основи PHP: масиви, функції, винятки | `app/Models/EntityArray.php`, `app/Services/EntityService.php`, `index.php` |
+| 4 | ООП: абстракції, трейти, патерни | `app/Models/AbstractEntity.php`, `app/Core/`, `app/Traits/` |
+| 5 | Laravel: маршрутизація, контролери, middleware | `routes/web.php`, `app/Http/`, `app/Repositories/` |
 
-- Клас `App\Services\Calculator` з операціями додавання та віднімання.
-- Юніт-тести PHPUnit для обох операцій.
-- Автоматична перевірка стилю коду за допомогою Laravel Pint.
-- CI-пайплайн на GitHub Actions (PHP 8.2, Ubuntu).
-- Демонстрація приховання секрету `MY_SUPER_SECRET_KEY` у логах.
+## Ендпоінти (лабораторна робота 5)
 
-## Структура
+| Метод | Шлях | Призначення |
+| --- | --- | --- |
+| GET | `/health` | перевірка стану застосунку |
+| GET | `/system-info` | інформація про середовище |
+| GET | `/invoices` | перелік рахунків (фільтр `?status=`) |
+| POST | `/invoices` | створення рахунку (потрібен заголовок `X-Billing-Client`) |
+| GET | `/invoices/{id}` | перегляд рахунку за числовим ID |
+| GET | `/reports/invoices` | зведений звіт за рахунками |
 
-```text
-.github/
-  workflows/php-ci.yml
-  PULL_REQUEST_TEMPLATE.md
-app/Services/Calculator.php
-tests/Unit/CalculatorTest.php
-composer.json
-phpunit.xml
-.gitignore
-README.md
-```
+Middleware `CheckBillingClient` блокує POST-запити без заголовка
+`X-Billing-Client` статусом `403 Forbidden` і додає до відповіді
+`X-Security-Policy: Enforced`.
 
-## Запуск тестів локально
-
-> Локально PHP і Composer не обов'язкові — усе перевіряється на GitHub Actions.
-> Якщо ви все ж хочете запустити перевірки локально:
+## Локальний запуск
 
 ```bash
+cp .env.example .env
 composer install
+php artisan key:generate
+php artisan serve
+```
+
+Застосунок буде доступний за адресою `http://127.0.0.1:8000`.
+
+## Перевірки
+
+```bash
 ./vendor/bin/pint --test
-./vendor/bin/phpunit tests/Unit
+php artisan test
+php artisan route:list
 ```
