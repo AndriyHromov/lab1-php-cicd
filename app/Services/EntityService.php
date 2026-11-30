@@ -2,24 +2,31 @@
 
 declare(strict_types=1);
 
-/**
- * Спрощена реалізація операції Invoice::calculateTotal().
- * Отримує ціну за одиницю та кількість, повертає суму рахунку.
- */
-function calculateInvoiceTotal(float $unitPrice, int $quantity): float
-{
-    return round($unitPrice * $quantity, 2);
-}
+namespace App\Services;
+
+use App\Interfaces\LoggerInterface;
+
+require_once __DIR__.'/CalculationFunctions.php';
 
 /**
- * Застосовує знижку до суми рахунку.
- * Неприпустиме значення знижки (<0 або >100) генерує виняток.
+ * Бізнес-логіка з інверсією залежностей: логер передається через конструктор.
  */
-function applyDiscount(float $price, float $discount): float
+class EntityService
 {
-    if ($discount < 0 || $discount > 100) {
-        throw new Exception('Неприпустиме значення знижки!');
+    public function __construct(
+        private LoggerInterface $logger
+    ) {}
+
+    public function registerPayment(string $accountId, float $amount): void
+    {
+        $this->logger->log("Зареєстровано оплату для рахунка {$accountId} на суму {$amount}");
     }
 
-    return round($price - ($price * ($discount / 100)), 2);
+    public function calculateDiscountedTotal(float $total, float $discount): float
+    {
+        $result = applyDiscount($total, $discount);
+        $this->logger->log("Розраховано суму зі знижкою {$discount} %: {$result}");
+
+        return $result;
+    }
 }
