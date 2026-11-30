@@ -4,31 +4,59 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Interfaces\ExportableInterface;
-use App\Traits\JsonExportTrait;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Рахунок за комунальні послуги — конкретна сутність з UML-діаграми.
+ * Рахунок (нарахування) за комунальні послуги — головна сутність галузі.
+ *
+ * Зв'язки:
+ *  - M:1 — рахунок належить особовому рахунку (account);
+ *  - 1:M — рахунок складається з багатьох позицій (lines);
+ *  - 1:M — рахунок закривається одним або кількома платежами (payments).
  */
-class Invoice extends AbstractEntity implements ExportableInterface
+class Invoice extends Model
 {
-    use JsonExportTrait;
+    use HasFactory;
 
-    public function __construct(
-        string $id,
-        string $createdAt,
-        private string $accountId,
-        private float $total,
-        private string $status = 'pending'
-    ) {
-        parent::__construct($id, $createdAt);
+    protected $fillable = [
+        'account_id',
+        'period',
+        'issued_at',
+        'due_date',
+        'total',
+        'status',
+    ];
+
+    protected $casts = [
+        'issued_at' => 'date',
+        'due_date' => 'date',
+        'total' => 'float',
+    ];
+
+    /**
+     * Особовий рахунок, за яким виставлено нарахування (M:1).
+     */
+    public function account(): BelongsTo
+    {
+        return $this->belongsTo(Account::class);
     }
 
-    public function getDetails(): string
+    /**
+     * Позиції рахунку (1:M).
+     */
+    public function lines(): HasMany
     {
-        return parent::baseInfo()
-            ." | рахунок: {$this->accountId}"
-            ." | сума: {$this->total}"
-            ." | статус: {$this->status}";
+        return $this->hasMany(InvoiceLine::class);
+    }
+
+    /**
+     * Платежі за рахунком (1:M).
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
     }
 }

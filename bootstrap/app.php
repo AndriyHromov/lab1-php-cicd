@@ -21,6 +21,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: [
             'invoices',
             'invoices/*',
+            'accounts',
+            'accounts/*',
+            'meters/*',
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
