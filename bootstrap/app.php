@@ -17,7 +17,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'billing.access' => CheckBillingClient::class,
         ]);
 
-        // Тимчасове вимкнення CSRF для консольного тестування JSON-маршрутів.
+        // Винятки стосуються лише JSON API Лаб 5–6 (/invoices, /accounts,
+        // /meters/...), який викликається автоматизованими клієнтами з заголовком
+        // X-Billing-Client. HTML-форми SSR-інтерфейсу (/ui/*) не потрапляють
+        // до цього списку, тому для них CSRF-токен перевіряється звичайним чином.
         $middleware->validateCsrfTokens(except: [
             'invoices',
             'invoices/*',

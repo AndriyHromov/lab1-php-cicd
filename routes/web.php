@@ -7,11 +7,17 @@ use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoiceReportController;
 use App\Http\Controllers\MeterReadingController;
+use App\Http\Controllers\Ui\ResourceController;
+use App\Support\UiEntityRegistry;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+/*
+|--------------------------------------------------------------------------
+| Головна сторінка (SSR, Blade)
+|--------------------------------------------------------------------------
+*/
+
+Route::get('/', fn () => view('home'))->name('home');
 
 /*
 |--------------------------------------------------------------------------
@@ -34,6 +40,7 @@ Route::get('/system-info', fn () => response()->json([
 /*
 |--------------------------------------------------------------------------
 | Ресурсна група головної сутності Invoice (префікс /invoices)
+| JSON API Лаб 5–6 збережено для сумісності з автоматизованими тестами.
 |--------------------------------------------------------------------------
 */
 
@@ -124,3 +131,27 @@ Route::prefix('reports')->name('reports.')->group(function (): void {
     Route::get('/invoices', [InvoiceReportController::class, 'summary'])
         ->name('invoices.summary');
 });
+
+/*
+|--------------------------------------------------------------------------
+| HTML-інтерфейс (SSR) для всіх сутностей предметної галузі
+|--------------------------------------------------------------------------
+| Усі ці маршрути проходять через web middleware, тобто CSRF-токен
+| перевіряється для POST/PUT/DELETE (на відміну від JSON API вище).
+*/
+
+foreach (UiEntityRegistry::slugs() as $entity) {
+    Route::prefix('ui/'.$entity)
+        ->name('ui.'.$entity.'.')
+        ->controller(ResourceController::class)
+        ->group(function () use ($entity): void {
+            Route::get('/', 'index')->name('index')->defaults('entity', $entity);
+            Route::get('/create', 'create')->name('create')->defaults('entity', $entity);
+            Route::post('/', 'store')->name('store')->defaults('entity', $entity);
+
+            Route::get('/{id}', 'show')->whereNumber('id')->name('show')->defaults('entity', $entity);
+            Route::get('/{id}/edit', 'edit')->whereNumber('id')->name('edit')->defaults('entity', $entity);
+            Route::match(['put', 'patch'], '/{id}', 'update')->whereNumber('id')->name('update')->defaults('entity', $entity);
+            Route::delete('/{id}', 'destroy')->whereNumber('id')->name('destroy')->defaults('entity', $entity);
+        });
+}
