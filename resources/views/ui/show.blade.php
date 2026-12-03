@@ -7,7 +7,10 @@
         <h1 class="h3 mb-0">{{ $definition['title'] }} #{{ $item->getKey() }}</h1>
         <div class="d-flex gap-2">
             <a href="{{ route("ui.{$entity}.index") }}" class="btn btn-secondary">До списку</a>
-            <a href="{{ route("ui.{$entity}.edit", $item->getKey()) }}" class="btn btn-warning">Редагувати</a>
+            @php($hasPolicy = \Illuminate\Support\Facades\Gate::getPolicyFor($item) !== null)
+            @if (auth()->check() && (! $hasPolicy || auth()->user()->can('update', $item)))
+                <a href="{{ route("ui.{$entity}.edit", $item->getKey()) }}" class="btn btn-warning">Редагувати</a>
+            @endif
         </div>
     </div>
 

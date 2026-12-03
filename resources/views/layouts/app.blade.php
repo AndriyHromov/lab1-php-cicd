@@ -33,7 +33,27 @@
                     <li class="nav-item"><a class="nav-link" href="{{ route('ui.payments.index') }}">Платежі</a></li>
                     <li class="nav-item"><a class="nav-link" href="{{ route('ui.notifications.index') }}">Сповіщення</a></li>
                 </ul>
-                <span class="navbar-text small">Blade · SSR · Laravel {{ app()->version() }}</span>
+                <span class="navbar-text small me-3">Blade · SSR · Laravel {{ app()->version() }}</span>
+                <ul class="navbar-nav">
+                    @guest
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ route('login') }}">Увійти</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{{ route('register') }}">Реєстрація</a>
+                        </li>
+                    @else
+                        <li class="nav-item">
+                            <span class="navbar-text me-2">{{ auth()->user()->name }}</span>
+                        </li>
+                        <li class="nav-item">
+                            <form method="POST" action="{{ route('logout') }}" class="d-inline">
+                                @csrf
+                                <button type="submit" class="btn btn-outline-light btn-sm">Вийти</button>
+                            </form>
+                        </li>
+                    @endguest
+                </ul>
             </div>
         </div>
     </nav>
@@ -51,7 +71,7 @@
 
     <footer class="container-fluid px-4 mt-5 mb-4 text-muted small">
         <hr>
-        <span>Лабораторна робота №7 · Представлення даних (Views) · Варіант 15</span>
+        <span>Лабораторна робота №8 · Автентифікація, авторизація та документування REST API · Варіант 15</span>
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
