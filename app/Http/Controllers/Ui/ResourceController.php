@@ -10,8 +10,11 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 
 /**
@@ -28,6 +31,7 @@ class ResourceController extends Controller
     {
         $definition = UiEntityRegistry::get($entity);
         $modelClass = $definition['model'];
+        $this->authorizeIfPolicy('viewAny', $modelClass);
 
         $items = $modelClass::query()
             ->with($definition['with'] ?? [])
@@ -41,6 +45,7 @@ class ResourceController extends Controller
     public function create(string $entity): View
     {
         $definition = UiEntityRegistry::get($entity);
+        $this->authorizeIfPolicy('create', $definition['model']);
 
         return view('ui.create', [
             'entity' => $entity,
@@ -57,8 +62,17 @@ class ResourceController extends Controller
     {
         $definition = UiEntityRegistry::get($entity);
         $modelClass = $definition['model'];
+        $this->authorizeIfPolicy('create', $modelClass);
         $validated = $request->validate($this->rules($definition));
         $attributes = $this->attributes($request, $definition);
+
+        // Для головної сутності Invoice власником стає поточний користувач
+        // (поле user_id не є полем форми, тому його не можна підмінити).
+        if (Auth::check()
+            && ! array_key_exists('user_id', $definition['fields'])
+            && Schema::hasColumn((new $modelClass)->getTable(), 'user_id')) {
+            $attributes['user_id'] = Auth::id();
+        }
 
         DB::transaction(function () use ($definition, $modelClass, $attributes, $validated): void {
             /** @var Model $item */
@@ -78,6 +92,7 @@ class ResourceController extends Controller
 
         /** @var Model $item */
         $item = $modelClass::query()->with($definition['with'] ?? [])->findOrFail((int) $id);
+        $this->authorizeIfPolicy('view', $item);
 
         return view('ui.show', compact('entity', 'definition', 'item'));
     }
@@ -90,6 +105,7 @@ class ResourceController extends Controller
 
         /** @var Model $item */
         $item = $modelClass::query()->with($definition['with'] ?? [])->findOrFail((int) $id);
+        $this->authorizeIfPolicy('update', $item);
 
         return view('ui.edit', [
             'entity' => $entity,
@@ -109,6 +125,7 @@ class ResourceController extends Controller
 
         /** @var Model $item */
         $item = $modelClass::query()->findOrFail((int) $id);
+        $this->authorizeIfPolicy('update', $item);
 
         $validated = $request->validate($this->rules($definition, $item));
         $attributes = $this->attributes($request, $definition, $item);
@@ -133,10 +150,27 @@ class ResourceController extends Controller
 
         /** @var Model $item */
         $item = $modelClass::query()->findOrFail((int) $id);
+        $this->authorizeIfPolicy('delete', $item);
         $item->delete();
 
         return redirect()->route("ui.{$entity}.index")
             ->with('success', 'Запис успішно видалено!');
+    }
+
+    /**
+     * Виконує перевірку політики лише для моделей, для яких вона зареєстрована.
+     *
+     * Універсальний контролер обслуговує всі сутності, тому для моделей без
+     * Policy (наприклад, Provider чи Tariff) авторизація не застосовується,
+     * а для Invoice — застосовується InvoicePolicy.
+     *
+     * @param  Model|class-string<Model>  $target
+     */
+    private function authorizeIfPolicy(string $ability, Model|string $target): void
+    {
+        if (Gate::getPolicyFor($target) !== null) {
+            $this->authorize($ability, $target);
+        }
     }
 
     /**

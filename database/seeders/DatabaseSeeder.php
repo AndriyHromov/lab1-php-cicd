@@ -33,11 +33,25 @@ class DatabaseSeeder extends Seeder
 
         $tariffs = Tariff::query()->get();
 
+        // 1.1. Демонстраційні облікові записи для перевірки автентифікації
+        // та розмежування прав (пароль у відкритому вигляді хешується cast'ом).
+        $owner = User::factory()->create([
+            'name' => 'Власник рахунків',
+            'email' => 'owner@example.com',
+            'password' => 'password123',
+        ]);
+
+        $viewer = User::factory()->create([
+            'name' => 'Другий користувач',
+            'email' => 'viewer@example.com',
+            'password' => 'password123',
+        ]);
+
         // 2. Споживачі з особовими рахунками, лічильниками та нарахуваннями.
         Consumer::factory()
             ->count(10)
             ->create()
-            ->each(function (Consumer $consumer) use ($providers): void {
+            ->each(function (Consumer $consumer) use ($providers, $owner, $viewer): void {
                 /** @var Collection<int, Account> $accounts */
                 $accounts = Account::factory()
                     ->count(2)
@@ -45,7 +59,7 @@ class DatabaseSeeder extends Seeder
                     ->for($providers->random())
                     ->create();
 
-                $accounts->each(function (Account $account): void {
+                $accounts->each(function (Account $account) use ($owner, $viewer): void {
                     // 3. Підключення тарифів через проміжну таблицю (M:M).
                     /** @var Collection<int, Tariff> $accountTariffs */
                     $accountTariffs = $account->provider->tariffs()->inRandomOrder()->take(2)->get();
@@ -74,6 +88,7 @@ class DatabaseSeeder extends Seeder
 
                         /** @var Invoice $invoice */
                         $invoice = Invoice::factory()->for($account)->create([
+                            'user_id' => $account->id % 2 === 0 ? $owner->id : $viewer->id,
                             'period' => $date->format('Y-m'),
                             'issued_at' => $date->copy()->startOfMonth()->format('Y-m-d'),
                             'due_date' => $date->copy()->startOfMonth()->addDays(20)->format('Y-m-d'),
@@ -136,5 +151,7 @@ class DatabaseSeeder extends Seeder
             Consumer::count(),
             Account::count(),
         ));
+
+        $this->command?->info('Demo users: owner@example.com / viewer@example.com (password: password123)');
     }
 }

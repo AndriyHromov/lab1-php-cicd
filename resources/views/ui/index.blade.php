@@ -8,7 +8,9 @@
             <h1 class="h3 mb-0">{{ $definition['title'] }}</h1>
             <small class="text-muted">Сторінка {{ $items->currentPage() }} з {{ $items->lastPage() }} · {{ $items->total() }} записів</small>
         </div>
-        <a href="{{ route("ui.{$entity}.create") }}" class="btn btn-primary">Додати новий запис</a>
+        @auth
+            <a href="{{ route("ui.{$entity}.create") }}" class="btn btn-primary">Додати новий запис</a>
+        @endauth
     </div>
 
     <div class="table-responsive shadow-sm bg-white rounded">
@@ -42,13 +44,18 @@
                         @endforeach
                         <td class="text-nowrap">
                             <a href="{{ route("ui.{$entity}.show", $item->getKey()) }}" class="btn btn-sm btn-info">Перегляд</a>
-                            <a href="{{ route("ui.{$entity}.edit", $item->getKey()) }}" class="btn btn-sm btn-warning">Редаг.</a>
-                            <form action="{{ route("ui.{$entity}.destroy", $item->getKey()) }}" method="POST" class="d-inline"
-                                  onsubmit="return confirm('Дійсно видалити запис?');">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Видалити</button>
-                            </form>
+                            @php($hasPolicy = \Illuminate\Support\Facades\Gate::getPolicyFor($item) !== null)
+                            @if (auth()->check() && (! $hasPolicy || auth()->user()->can('update', $item)))
+                                <a href="{{ route("ui.{$entity}.edit", $item->getKey()) }}" class="btn btn-sm btn-warning">Редаг.</a>
+                            @endif
+                            @if (auth()->check() && (! $hasPolicy || auth()->user()->can('delete', $item)))
+                                <form action="{{ route("ui.{$entity}.destroy", $item->getKey()) }}" method="POST" class="d-inline"
+                                      onsubmit="return confirm('Дійсно видалити запис?');">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="btn btn-sm btn-danger">Видалити</button>
+                                </form>
+                            @endif
                         </td>
                     </tr>
                 @empty

@@ -23,6 +23,7 @@ class Invoice extends Model
 
     protected $fillable = [
         'account_id',
+        'user_id',
         'period',
         'issued_at',
         'due_date',
@@ -42,6 +43,14 @@ class Invoice extends Model
     public function account(): BelongsTo
     {
         return $this->belongsTo(Account::class);
+    }
+
+    /**
+     * Власник рахунку (M:1). Використовується InvoicePolicy.
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     /**

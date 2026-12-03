@@ -9,6 +9,7 @@ use App\Models\Consumer;
 use App\Models\Invoice;
 use App\Models\Provider;
 use App\Models\Tariff;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -31,12 +32,14 @@ class CatalogViewTest extends TestCase
 
     public function test_index_page_displays_entities_with_eager_loaded_relations(): void
     {
-        $invoice = Invoice::factory()->create([
+        $user = User::factory()->create();
+        $invoice = Invoice::factory()->for($user)->create([
             'period' => '2026-12',
             'status' => 'pending',
         ]);
 
-        $this->get(route('ui.invoices.index'))
+        $this->actingAs($user)
+            ->get(route('ui.invoices.index'))
             ->assertOk()
             ->assertSee('2026-12')
             ->assertSee('Додати новий запис')
@@ -46,6 +49,8 @@ class CatalogViewTest extends TestCase
 
     public function test_create_form_contains_csrf_token_select_and_checkboxes(): void
     {
+        $this->actingAs(User::factory()->create());
+
         $account = Account::factory()->create();
         $tariff = Tariff::factory()->for($account->provider)->create(['name' => 'Тариф ніч']);
 
@@ -60,6 +65,8 @@ class CatalogViewTest extends TestCase
 
     public function test_create_form_validates_input(): void
     {
+        $this->actingAs(User::factory()->create());
+
         $this->post(route('ui.invoices.store'), [
             'period' => '',
             'issued_at' => 'not-a-date',
@@ -68,6 +75,9 @@ class CatalogViewTest extends TestCase
 
     public function test_store_creates_entity_and_redirects_with_flash_message(): void
     {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
         $account = Account::factory()->create();
 
         $response = $this->post(route('ui.invoices.store'), [
@@ -84,6 +94,7 @@ class CatalogViewTest extends TestCase
 
         $this->assertDatabaseHas('invoices', [
             'account_id' => $account->id,
+            'user_id' => $user->id,
             'period' => '2026-12',
             'total' => 486.35,
         ]);
@@ -95,13 +106,15 @@ class CatalogViewTest extends TestCase
 
     public function test_edit_form_is_prefilled_from_database_and_preserves_relations(): void
     {
-        $invoice = Invoice::factory()->create([
+        $user = User::factory()->create();
+        $invoice = Invoice::factory()->for($user)->create([
             'period' => '2026-10',
             'total' => 777.77,
             'status' => 'paid',
         ]);
 
-        $this->get(route('ui.invoices.edit', $invoice->id))
+        $this->actingAs($user)
+            ->get(route('ui.invoices.edit', $invoice->id))
             ->assertOk()
             ->assertSee('value="2026-10"', false)
             ->assertSee('value="777.77"', false)
@@ -112,6 +125,8 @@ class CatalogViewTest extends TestCase
 
     public function test_update_via_method_spoofing_syncs_many_to_many_and_flashes_success(): void
     {
+        $this->actingAs(User::factory()->create());
+
         $consumer = Consumer::factory()->create();
         $provider = Provider::factory()->create();
         $first = Tariff::factory()->for($provider)->create();
@@ -142,7 +157,10 @@ class CatalogViewTest extends TestCase
 
     public function test_destroy_uses_csrf_protected_delete_form_and_flashes_success(): void
     {
-        $invoice = Invoice::factory()->create();
+        $user = User::factory()->create();
+        $invoice = Invoice::factory()->for($user)->create();
+
+        $this->actingAs($user);
 
         $this->get(route('ui.invoices.index'))
             ->assertOk()

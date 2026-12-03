@@ -8,6 +8,7 @@ use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\InvoiceReportController;
 use App\Http\Controllers\MeterReadingController;
 use App\Http\Controllers\Ui\ResourceController;
+use App\Http\Controllers\WebAuthController;
 use App\Support\UiEntityRegistry;
 use Illuminate\Support\Facades\Route;
 
@@ -18,6 +19,26 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::get('/', fn () => view('home'))->name('home');
+
+/*
+|--------------------------------------------------------------------------
+| Сесійна автентифікація Blade-інтерфейсу (Лаб 8)
+|--------------------------------------------------------------------------
+| Гість бачить лише форми входу/реєстрації; після входу сесія
+| зберігає користувача, а вихід інвалідовує сесію та CSRF-токен.
+*/
+
+Route::middleware('guest')->group(function (): void {
+    Route::get('/login', [WebAuthController::class, 'showLoginForm'])->name('login');
+    Route::post('/login', [WebAuthController::class, 'login'])->name('login.store');
+
+    Route::get('/register', [WebAuthController::class, 'showRegisterForm'])->name('register');
+    Route::post('/register', [WebAuthController::class, 'register'])->name('register.store');
+});
+
+Route::post('/logout', [WebAuthController::class, 'logout'])
+    ->middleware('auth')
+    ->name('logout');
 
 /*
 |--------------------------------------------------------------------------
@@ -145,13 +166,18 @@ foreach (UiEntityRegistry::slugs() as $entity) {
         ->name('ui.'.$entity.'.')
         ->controller(ResourceController::class)
         ->group(function () use ($entity): void {
+            // Публічне читання каталогу.
             Route::get('/', 'index')->name('index')->defaults('entity', $entity);
-            Route::get('/create', 'create')->name('create')->defaults('entity', $entity);
-            Route::post('/', 'store')->name('store')->defaults('entity', $entity);
-
             Route::get('/{id}', 'show')->whereNumber('id')->name('show')->defaults('entity', $entity);
-            Route::get('/{id}/edit', 'edit')->whereNumber('id')->name('edit')->defaults('entity', $entity);
-            Route::match(['put', 'patch'], '/{id}', 'update')->whereNumber('id')->name('update')->defaults('entity', $entity);
-            Route::delete('/{id}', 'destroy')->whereNumber('id')->name('destroy')->defaults('entity', $entity);
+
+            // Зміна даних доступна лише автентифікованим користувачам.
+            Route::middleware('auth')->group(function () use ($entity): void {
+                Route::get('/create', 'create')->name('create')->defaults('entity', $entity);
+                Route::post('/', 'store')->name('store')->defaults('entity', $entity);
+
+                Route::get('/{id}/edit', 'edit')->whereNumber('id')->name('edit')->defaults('entity', $entity);
+                Route::match(['put', 'patch'], '/{id}', 'update')->whereNumber('id')->name('update')->defaults('entity', $entity);
+                Route::delete('/{id}', 'destroy')->whereNumber('id')->name('destroy')->defaults('entity', $entity);
+            });
         });
 }
