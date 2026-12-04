@@ -2,35 +2,30 @@
 
 declare(strict_types=1);
 
-use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\InvoiceApiController;
+use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\InvoiceController;
+use App\Http\Controllers\HealthCheckController;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
 | REST API v1 (Laravel Sanctum)
 |--------------------------------------------------------------------------
-| Читання рахунків доступне всім, зміна даних — лише з Bearer-токеном.
-| Маршрути автоматично отримують префікс /api і middleware групи api.
+| apiResource дає лише JSON-методи (без create/edit), Route Model Binding
+| використовує неявну прив'язку {invoice}, усі обробники — класи-контролери.
 */
+Route::get('/health', HealthCheckController::class)->name('api.health');
 
-Route::prefix('v1')->group(function (): void {
-    // Публічні маршрути автентифікації.
-    Route::post('/register', [AuthController::class, 'register']);
-    Route::post('/login', [AuthController::class, 'login']);
+Route::prefix('v1')->name('api.v1.')->group(function (): void {
+    Route::post('/register', [AuthController::class, 'register'])->name('register');
+    Route::post('/login', [AuthController::class, 'login'])->name('login');
 
     // Публічне читання каталогу.
-    Route::get('/invoices', [InvoiceApiController::class, 'index']);
-    Route::get('/invoices/{invoice}', [InvoiceApiController::class, 'show'])->whereNumber('invoice');
+    Route::apiResource('invoices', InvoiceController::class)->only(['index', 'show']);
 
-    // Захищені маршрути (вимагають Bearer-токен Sanctum).
+    // Зміна даних вимагає Bearer-токен Sanctum.
     Route::middleware('auth:sanctum')->group(function (): void {
-        Route::post('/logout', [AuthController::class, 'logout']);
-
-        Route::post('/invoices', [InvoiceApiController::class, 'store']);
-        Route::match(['put', 'patch'], '/invoices/{invoice}', [InvoiceApiController::class, 'update'])
-            ->whereNumber('invoice');
-        Route::delete('/invoices/{invoice}', [InvoiceApiController::class, 'destroy'])
-            ->whereNumber('invoice');
+        Route::apiResource('invoices', InvoiceController::class)->except(['index', 'show']);
+        Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
     });
 });

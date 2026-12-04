@@ -432,4 +432,21 @@ final class UiEntityRegistry
     {
         return array_keys(self::all());
     }
+
+    /**
+     * Слуг сутності визначається з поточного маршруту (ui/{entity}/...).
+     * Це дозволяє використати Route::resource без додаткових defaults.
+     */
+    public static function fromRoute(): string
+    {
+        $uri = request()->route()?->uri() ?? '';
+        $segments = explode('/', trim($uri, '/'));
+        $slug = $segments[1] ?? '';
+
+        if (! isset(self::all()[$slug])) {
+            abort(404, 'Невідома сутність предметної галузі.');
+        }
+
+        return $slug;
+    }
 }

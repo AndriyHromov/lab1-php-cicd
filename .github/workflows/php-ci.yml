@@ -10,6 +10,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      # Тести не повинні надсилати фейкові події в реальний Sentry-проєкт.
+      SENTRY_LARAVEL_DSN: ""
+
     steps:
       - uses: actions/checkout@v4
 
