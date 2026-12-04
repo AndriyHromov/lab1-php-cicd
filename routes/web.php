@@ -2,182 +2,93 @@
 
 declare(strict_types=1);
 
-use App\Http\Controllers\AccountController;
-use App\Http\Controllers\CatalogController;
-use App\Http\Controllers\InvoiceController;
-use App\Http\Controllers\InvoiceReportController;
-use App\Http\Controllers\MeterReadingController;
-use App\Http\Controllers\Ui\ResourceController;
-use App\Http\Controllers\WebAuthController;
+use App\Http\Controllers\HealthCheckController;
+use App\Http\Controllers\SystemInfoController;
+use App\Http\Controllers\Web\AuthController;
+use App\Http\Controllers\Web\CatalogController;
+use App\Http\Controllers\Web\DiagnosticsController;
+use App\Http\Controllers\Web\HomeController;
+use App\Http\Controllers\Web\InvoiceController;
+use App\Http\Controllers\Web\InvoiceReportController;
+use App\Http\Controllers\Web\LegacyAccountController;
+use App\Http\Controllers\Web\LegacyInvoiceController;
+use App\Http\Controllers\Web\LegacyMeterReadingController;
+use App\Http\Controllers\Web\ResourceController;
 use App\Support\UiEntityRegistry;
 use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
-| Головна сторінка (SSR, Blade)
+| Нересурсні маршрути (без closures — сумісні з route:cache)
 |--------------------------------------------------------------------------
 */
-
-Route::get('/', fn () => view('home'))->name('home');
+Route::get('/', HomeController::class)->name('home');
+Route::get('/health', HealthCheckController::class)->name('health');
+Route::get('/system-info', SystemInfoController::class)->name('system-info');
 
 /*
 |--------------------------------------------------------------------------
-| Сесійна автентифікація Blade-інтерфейсу (Лаб 8)
+| Сесійна автентифікація Blade-інтерфейсу
 |--------------------------------------------------------------------------
-| Гість бачить лише форми входу/реєстрації; після входу сесія
-| зберігає користувача, а вихід інвалідовує сесію та CSRF-токен.
 */
+Route::get('/login', [AuthController::class, 'showLoginForm'])->middleware('guest')->name('login');
+Route::post('/login', [AuthController::class, 'login'])->middleware('guest')->name('login.store');
+Route::get('/register', [AuthController::class, 'showRegisterForm'])->middleware('guest')->name('register');
+Route::post('/register', [AuthController::class, 'register'])->middleware('guest')->name('register.store');
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth')->name('logout');
 
-Route::middleware('guest')->group(function (): void {
-    Route::get('/login', [WebAuthController::class, 'showLoginForm'])->name('login');
-    Route::post('/login', [WebAuthController::class, 'login'])->name('login.store');
-
-    Route::get('/register', [WebAuthController::class, 'showRegisterForm'])->name('register');
-    Route::post('/register', [WebAuthController::class, 'register'])->name('register.store');
-});
-
-Route::post('/logout', [WebAuthController::class, 'logout'])
+/*
+|--------------------------------------------------------------------------
+| Діагностика Sentry (для авторизованого користувача)
+|--------------------------------------------------------------------------
+*/
+Route::get('/debug/sentry', [DiagnosticsController::class, 'triggerSentryException'])
     ->middleware('auth')
-    ->name('logout');
+    ->name('debug.sentry');
 
 /*
 |--------------------------------------------------------------------------
-| Службові (нересурсні) маршрути
+| JSON API Лаб 5–6: ресурсні маршрути з Route Model Binding
 |--------------------------------------------------------------------------
 */
+Route::apiResource('invoices', LegacyInvoiceController::class)
+    ->middlewareFor(['store'], 'billing.access');
 
-Route::get('/health', fn () => response()->json([
-    'status' => 'OK',
-    'timestamp' => now(),
-]));
+Route::apiResource('accounts', LegacyAccountController::class)
+    ->middlewareFor(['store'], 'billing.access');
 
-Route::get('/system-info', fn () => response()->json([
-    'application' => config('app.name'),
-    'laravel' => app()->version(),
-    'php' => PHP_VERSION,
-    'domain' => 'Система оплати комунальних послуг',
-]));
+// Вкладені покажчики: scoped-прив'язка захищає від IDOR.
+Route::apiResource('meters.readings', LegacyMeterReadingController::class)
+    ->scoped()
+    ->middlewareFor(['store'], 'billing.access');
+
+Route::get('/catalog/providers', [CatalogController::class, 'providers'])->name('catalog.providers');
+Route::get('/catalog/providers/{provider}', [CatalogController::class, 'provider'])->name('catalog.providers.show');
+Route::get('/catalog/tariffs', [CatalogController::class, 'tariffs'])->name('catalog.tariffs');
+
+Route::get('/reports/invoices', [InvoiceReportController::class, 'summary'])->name('reports.invoices.summary');
 
 /*
 |--------------------------------------------------------------------------
-| Ресурсна група головної сутності Invoice (префікс /invoices)
-| JSON API Лаб 5–6 збережено для сумісності з автоматизованими тестами.
+| SSR-інтерфейс: Route::resource для всіх сутностей предметної галузі
 |--------------------------------------------------------------------------
 */
+$writeMethods = ['create', 'store', 'edit', 'update', 'destroy'];
 
-Route::prefix('invoices')->name('invoices.')->group(function (): void {
-    Route::get('/', [InvoiceController::class, 'index'])->name('index');
+// Головна сутність має власний тонкий контролер і спільний InvoiceService.
+Route::resource('ui/invoices', InvoiceController::class)
+    ->names('ui.invoices')
+    ->parameters(['invoices' => 'invoice'])
+    ->middlewareFor($writeMethods, 'auth');
 
-    Route::post('/', [InvoiceController::class, 'store'])
-        ->middleware('billing.access')
-        ->name('store');
-
-    Route::get('/{id}', [InvoiceController::class, 'show'])
-        ->whereNumber('id')
-        ->name('show');
-
-    Route::match(['put', 'patch'], '/{id}', [InvoiceController::class, 'update'])
-        ->whereNumber('id')
-        ->name('update');
-
-    Route::delete('/{id}', [InvoiceController::class, 'destroy'])
-        ->whereNumber('id')
-        ->name('destroy');
-});
-
-/*
-|--------------------------------------------------------------------------
-| Ресурсна група особових рахунків (префікс /accounts)
-| Демонструє зв'язки 1:M та M:M (sync тарифів).
-|--------------------------------------------------------------------------
-*/
-
-Route::prefix('accounts')->name('accounts.')->group(function (): void {
-    Route::get('/', [AccountController::class, 'index'])->name('index');
-
-    Route::post('/', [AccountController::class, 'store'])
-        ->middleware('billing.access')
-        ->name('store');
-
-    Route::get('/{id}', [AccountController::class, 'show'])
-        ->whereNumber('id')
-        ->name('show');
-
-    Route::match(['put', 'patch'], '/{id}', [AccountController::class, 'update'])
-        ->whereNumber('id')
-        ->name('update');
-
-    Route::delete('/{id}', [AccountController::class, 'destroy'])
-        ->whereNumber('id')
-        ->name('destroy');
-});
-
-/*
-|--------------------------------------------------------------------------
-| Вкладені маршрути показників лічильника (1:M)
-|--------------------------------------------------------------------------
-*/
-
-Route::prefix('meters/{meter}/readings')->name('meters.readings.')->group(function (): void {
-    Route::get('/', [MeterReadingController::class, 'index'])->name('index');
-
-    Route::post('/', [MeterReadingController::class, 'store'])
-        ->middleware('billing.access')
-        ->name('store');
-
-    Route::get('/{reading}', [MeterReadingController::class, 'show'])->name('show');
-
-    Route::delete('/{reading}', [MeterReadingController::class, 'destroy'])->name('destroy');
-});
-
-/*
-|--------------------------------------------------------------------------
-| Довідник каталогу послуг (1:M: Provider -> Tariff)
-|--------------------------------------------------------------------------
-*/
-
-Route::prefix('catalog')->name('catalog.')->group(function (): void {
-    Route::get('/providers', [CatalogController::class, 'providers'])->name('providers');
-    Route::get('/providers/{provider}', [CatalogController::class, 'provider'])->name('providers.show');
-    Route::get('/tariffs', [CatalogController::class, 'tariffs'])->name('tariffs');
-});
-
-/*
-|--------------------------------------------------------------------------
-| Сервісний контролер звітності (префікс /reports)
-|--------------------------------------------------------------------------
-*/
-
-Route::prefix('reports')->name('reports.')->group(function (): void {
-    Route::get('/invoices', [InvoiceReportController::class, 'summary'])
-        ->name('invoices.summary');
-});
-
-/*
-|--------------------------------------------------------------------------
-| HTML-інтерфейс (SSR) для всіх сутностей предметної галузі
-|--------------------------------------------------------------------------
-| Усі ці маршрути проходять через web middleware, тобто CSRF-токен
-| перевіряється для POST/PUT/DELETE (на відміну від JSON API вище).
-*/
-
+// Решта сутностей обслуговує універсальний контролер + UiEntityService.
 foreach (UiEntityRegistry::slugs() as $entity) {
-    Route::prefix('ui/'.$entity)
-        ->name('ui.'.$entity.'.')
-        ->controller(ResourceController::class)
-        ->group(function () use ($entity): void {
-            // Публічне читання каталогу.
-            Route::get('/', 'index')->name('index')->defaults('entity', $entity);
-            Route::get('/{id}', 'show')->whereNumber('id')->name('show')->defaults('entity', $entity);
+    if ($entity === 'invoices') {
+        continue;
+    }
 
-            // Зміна даних доступна лише автентифікованим користувачам.
-            Route::middleware('auth')->group(function () use ($entity): void {
-                Route::get('/create', 'create')->name('create')->defaults('entity', $entity);
-                Route::post('/', 'store')->name('store')->defaults('entity', $entity);
-
-                Route::get('/{id}/edit', 'edit')->whereNumber('id')->name('edit')->defaults('entity', $entity);
-                Route::match(['put', 'patch'], '/{id}', 'update')->whereNumber('id')->name('update')->defaults('entity', $entity);
-                Route::delete('/{id}', 'destroy')->whereNumber('id')->name('destroy')->defaults('entity', $entity);
-            });
-        });
+    Route::resource('ui/'.$entity, ResourceController::class)
+        ->names('ui.'.$entity)
+        ->parameters([$entity => 'id'])
+        ->middlewareFor($writeMethods, 'auth');
 }
