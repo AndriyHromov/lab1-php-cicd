@@ -18,47 +18,10 @@
                     "Auth"
                 ],
                 "summary": "Реєстрація користувача та отримання Bearer-токена",
-                "operationId": "5d4fa5d5607ed675ba93907e1fc94534",
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "required": [
-                                    "name",
-                                    "email",
-                                    "password",
-                                    "password_confirmation"
-                                ],
-                                "properties": {
-                                    "name": {
-                                        "type": "string",
-                                        "example": "Олена Ковальчук"
-                                    },
-                                    "email": {
-                                        "type": "string",
-                                        "format": "email",
-                                        "example": "owner@example.com"
-                                    },
-                                    "password": {
-                                        "type": "string",
-                                        "format": "password",
-                                        "example": "password123"
-                                    },
-                                    "password_confirmation": {
-                                        "type": "string",
-                                        "format": "password",
-                                        "example": "password123"
-                                    }
-                                },
-                                "type": "object"
-                            }
-                        }
-                    }
-                },
+                "operationId": "e6d1fcf1feab4f92eacb72353c6dfbcd",
                 "responses": {
                     "201": {
-                        "description": "Користувача створено, повернуто token"
+                        "description": "Користувача створено"
                     },
                     "422": {
                         "description": "Помилка валідації"
@@ -72,36 +35,10 @@
                     "Auth"
                 ],
                 "summary": "Автентифікація користувача та отримання Bearer-токена",
-                "operationId": "67d6d0fdd54fba132e1b6f55ca254183",
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "required": [
-                                    "email",
-                                    "password"
-                                ],
-                                "properties": {
-                                    "email": {
-                                        "type": "string",
-                                        "format": "email",
-                                        "example": "owner@example.com"
-                                    },
-                                    "password": {
-                                        "type": "string",
-                                        "format": "password",
-                                        "example": "password123"
-                                    }
-                                },
-                                "type": "object"
-                            }
-                        }
-                    }
-                },
+                "operationId": "72bf786ad8ff53c7391309c836350a8d",
                 "responses": {
                     "200": {
-                        "description": "Успішний вхід (user і token)"
+                        "description": "Успішний вхід"
                     },
                     "422": {
                         "description": "Невірні облікові дані"
@@ -115,13 +52,10 @@
                     "Auth"
                 ],
                 "summary": "Відкликання поточного Bearer-токена",
-                "operationId": "28d48c13fca984400ac8de99f54ee13a",
+                "operationId": "5660f1ae61b95f0283dfc205d5ffdad5",
                 "responses": {
                     "200": {
                         "description": "Вихід виконано"
-                    },
-                    "401": {
-                        "description": "Неавторизований доступ"
                     }
                 },
                 "security": [
@@ -137,7 +71,7 @@
                     "Invoices"
                 ],
                 "summary": "Отримати список рахунків із пагінацією",
-                "operationId": "af26e0de5e41319ad60243a70799cc7f",
+                "operationId": "176f86601dff5362250710476b314be6",
                 "responses": {
                     "200": {
                         "description": "Успішне отримання списку"
@@ -149,7 +83,7 @@
                     "Invoices"
                 ],
                 "summary": "Створити новий рахунок",
-                "operationId": "37edb80842612f786fd04973b98c6803",
+                "operationId": "032630ac969f519682d839297c530d5c",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -207,10 +141,10 @@
                         "description": "Рахунок успішно створено"
                     },
                     "401": {
-                        "description": "Неавторизований доступ (відсутній токен)"
+                        "description": "Неавторизований доступ"
                     },
                     "422": {
-                        "description": "Помилка валідації вхідних даних"
+                        "description": "Помилка валідації"
                     }
                 },
                 "security": [
@@ -226,7 +160,7 @@
                     "Invoices"
                 ],
                 "summary": "Отримати один рахунок із пов’язаними сутностями",
-                "operationId": "287b32023ead579b4dad94525f38acd2",
+                "operationId": "755978598358507deaa9cb9ad2f8ff4a",
                 "parameters": [
                     {
                         "name": "invoice",
@@ -251,7 +185,7 @@
                     "Invoices"
                 ],
                 "summary": "Оновити рахунок (лише власник)",
-                "operationId": "f3c77d41d30d03efd9fe7e68510ccb8b",
+                "operationId": "9eed7a7f666725292048e52baea4e1f2",
                 "parameters": [
                     {
                         "name": "invoice",
@@ -262,64 +196,9 @@
                         }
                     }
                 ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "required": [
-                                    "account_id",
-                                    "period",
-                                    "issued_at",
-                                    "due_date",
-                                    "total",
-                                    "status"
-                                ],
-                                "properties": {
-                                    "account_id": {
-                                        "type": "integer",
-                                        "example": 1
-                                    },
-                                    "period": {
-                                        "type": "string",
-                                        "example": "2026-12"
-                                    },
-                                    "issued_at": {
-                                        "type": "string",
-                                        "format": "date",
-                                        "example": "2026-12-01"
-                                    },
-                                    "due_date": {
-                                        "type": "string",
-                                        "format": "date",
-                                        "example": "2026-12-20"
-                                    },
-                                    "total": {
-                                        "type": "number",
-                                        "format": "float",
-                                        "example": 512.4
-                                    },
-                                    "status": {
-                                        "type": "string",
-                                        "example": "paid",
-                                        "enum": [
-                                            "pending",
-                                            "paid",
-                                            "overdue"
-                                        ]
-                                    }
-                                },
-                                "type": "object"
-                            }
-                        }
-                    }
-                },
                 "responses": {
                     "200": {
                         "description": "Рахунок оновлено"
-                    },
-                    "401": {
-                        "description": "Неавторизований доступ"
                     },
                     "403": {
                         "description": "Заборонено: запис належить іншому користувачу"
@@ -339,7 +218,7 @@
                     "Invoices"
                 ],
                 "summary": "Видалити рахунок (лише власник)",
-                "operationId": "9e31e997155015b5355aa87b304436e9",
+                "operationId": "bbc00f6c2a5cb289fde53b8cced47c37",
                 "parameters": [
                     {
                         "name": "invoice",
@@ -354,11 +233,8 @@
                     "200": {
                         "description": "Рахунок видалено"
                     },
-                    "401": {
-                        "description": "Неавторизований доступ"
-                    },
                     "403": {
-                        "description": "Заборонено: запис належить іншому користувачу"
+                        "description": "Заборонено"
                     }
                 },
                 "security": [
